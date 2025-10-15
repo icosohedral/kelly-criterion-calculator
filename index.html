@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kelly Criterion · Single-Page Calculator</title>
+  <style>
+    :root {
+      --bg: #f6f2e8;
+      --card: #fffdf7;
+      --border: #e8e2d6;
+      --accent: #1e3a8a;
+      --accent-2: #0f766e;
+      --text: #2b2b2b;
+      --muted: #6b6a62;
+      --danger: #b91c1c;
+      --ok: #166534;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    .wrap { width: min(1024px, 92vw); }
+    .title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    h1 { font-size: clamp(22px, 3vw, 30px); margin: 0; font-weight: 700; }
+    .badge { font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); background: #f4efe4; }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    @media (max-width: 860px){ .grid{ grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.04); }
+    .card h2 { font-size: 17px; font-weight: 700; margin: 0 0 14px; }
+    .card-body { padding: 18px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row + .row { margin-top: 12px; }
+    .row-1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+    input, select {
+      width: 100%; padding: 10px 12px; background: #fff; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; outline: none; transition: border .2s, box-shadow .2s;
+    }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30,58,138,.15); }
+    input[type=number]::-webkit-inner-spin-button { opacity: 0.5; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .muted { color: var(--muted); }
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (max-width: 680px){ .kpis { grid-template-columns: 1fr; } }
+    .kpi { padding: 16px; border-radius: 10px; border: 1px solid var(--border); background: #faf6ec; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .value { margin-top: 6px; font-weight: 700; font-size: 22px; color: var(--text); }
+    .pill { display: inline-flex; align-items: center; font-size: 14px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: #faf6ec; }
+    .good { color: var(--ok); border-color: rgba(22,101,52,.35); }
+    .bad { color: var(--danger); border-color: rgba(185,28,28,.35); }
+    .footer { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; }
+    .btnbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { background: #f1ecdf; color: var(--text); border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+    .btn.active { border-color: var(--accent); background: #e9e6da; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">
+      <h1>Kelly Criterion Calculator <span class="muted">(for binary markets)</span></h1>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-body">
+          <h2>Inputs</h2>
+          <div class="row">
+            <div>
+              <label>Total Bankroll</label>
+              <input type="number" id="bankroll" value="1000" min="0" step="any" />
+            </div>
+            <div>
+              <label>Side</label>
+              <select id="side">
+                <option value="yes">Buy YES</option>
+                <option value="no">Buy NO</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Market Probability / Price (%)</label>
+              <input type="number" id="mkt" value="40" min="0" max="100" step="0.01" />
+            </div>
+            <div>
+              <label>Your Belief Probability (%)</label>
+              <input type="number" id="belief" value="55" min="0" max="100" step="0.01" />
+            </div>
+          </div>
+          <div class="row-1" style="margin-top:12px">
+            <div>
+              <label>Kelly Fraction</label>
+              <div class="btnbar" id="fractions">
+                <button class="btn" data-mult="1">Full Kelly (Confident)</button>
+                <button class="btn active" data-mult="0.5">Half Kelly (Balanced)</button>
+                <button class="btn" data-mult="0.25">Quarter Kelly (Conservative)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <h2>Results</h2>
+          <div class="kpis">
+            <div class="kpi"><div class="label">Kelly Fraction</div><div class="value" id="k_frac">—</div></div>
+            <div class="kpi"><div class="label">Suggested Stake</div><div class="value" id="k_amt">—</div></div>
+            <div class="kpi"><div class="label">Edge</div><div class="value"><span id="edge_pill" class="pill">—</span></div></div>
+            <div class="kpi"><div class="label">Potential Return if Win</div><div class="value" id="k_win">—</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">© 2025 Kelly Calculator · Academic use only</div>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const bankroll = el('bankroll');
+    const side = el('side');
+    const mkt = el('mkt');
+    const belief = el('belief');
+    const kFrac = el('k_frac');
+    const kAmt = el('k_amt');
+    const edgePill = el('edge_pill');
+    const kWin = el('k_win');
+    const fracBtns = Array.from(document.querySelectorAll('#fractions .btn'));
+    let multiplier = 0.5;
+
+    function fmtPct(v){ return (!isFinite(v)) ? '—' : (v*100).toFixed(2).replace(/\.00$/, '') + '%'; }
+    function fmtMoney(v){ return (!isFinite(v)) ? '—' : new Intl.NumberFormat('en-US',{ style:'currency', currency:'USD', maximumFractionDigits: 2 }).format(v); }
+
+    function computeKelly(){
+      const B = +bankroll.value || 0;
+      let x = Math.min(Math.max((+mkt.value || 0)/100, 0), 1);
+      let p = Math.min(Math.max((+belief.value || 0)/100, 0), 1);
+      let fRaw = side.value==='yes'? (p-x)/(1-x) : (x-p)/x;
+      if (!isFinite(fRaw)) fRaw = 0;
+      const fAdj = fRaw * multiplier;
+      const amount = B * fAdj;
+      const edge = (p - x) * (side.value === 'yes' ? 1 : -1);
+
+      edgePill.textContent = (edge>=0?'+':'') + fmtPct(edge);
+      edgePill.className = 'pill ' + (edge>=0 ? 'good':'bad');
+      kFrac.textContent = (fAdj>=0?'+':'') + fmtPct(fAdj);
+      if (amount < 0) {
+        kAmt.textContent = '-';
+        kWin.textContent = '-';
+      } else {
+        kAmt.textContent = fmtMoney(amount);
+        // 计算胜出回报（本金 + 盈利）
+        const winReturn = side.value === 'yes'
+          ? amount * (1/x)
+          : amount * (1/(1 - x));
+        kWin.textContent = fmtMoney(winReturn);
+      }
+    }
+
+    ['input','change'].forEach(evt=>[bankroll,mkt,belief,side].forEach(elm=>elm.addEventListener(evt,computeKelly)));
+    fracBtns.forEach(btn=>btn.addEventListener('click',()=>{
+      fracBtns.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      multiplier=parseFloat(btn.dataset.mult);
+      computeKelly();
+    }));
+    window.addEventListener('DOMContentLoaded',()=>{computeKelly();});
+  </script>
+</body>
+</html>
